@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>STARFALL: Last Hope</title>
+  <meta name="description" content="Fight through 10 intense space missions as Captain Alex, destroy the Void Empire fleet, and defeat Emperor Zarok to save Earth." />
+  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="game-shell">
+      <canvas id="game-canvas" width="1280" height="720" aria-label="STARFALL Last Hope Game Canvas"></canvas>
+
+      <!-- Subtle CRT/HUD scanline accent -->
+      <div class="viewport-vignette" aria-hidden="true"></div>
+
+      <!-- In-Game HUD -->
+      <div id="hud" class="hud hidden">
+        <div class="hud-top">
+          <div class="hud-cluster hud-vitals">
+            <div class="stat-bar">
+              <div class="stat-label"><span>HULL</span><span id="hud-hp-text">100/100</span></div>
+              <div class="bar-track"><div id="hud-hp-fill" class="bar-fill hp-fill"></div></div>
+            </div>
+            <div class="stat-bar">
+              <div class="stat-label"><span>SHIELD</span><span id="hud-shield-text">50/50</span></div>
+              <div class="bar-track"><div id="hud-shield-fill" class="bar-fill shield-fill"></div></div>
+            </div>
+          </div>
+
+          <div class="hud-cluster hud-mission">
+            <div id="hud-level-badge" class="level-badge">SECTOR 01</div>
+            <div id="hud-objective" class="objective-text">Destroy 20 enemy ships</div>
+          </div>
+
+          <div class="hud-cluster hud-right">
+            <div class="hud-pill"><span class="pill-label">COINS</span><span id="hud-coins" class="pill-val gold">0</span></div>
+            <div class="hud-pill"><span class="pill-label">SCORE</span><span id="hud-score" class="pill-val">0</span></div>
+            <button id="btn-hud-mute" class="icon-btn" type="button" title="Toggle Audio" aria-label="Toggle Audio">🔊</button>
+            <button id="btn-hud-pause" class="icon-btn" type="button" title="Pause (ESC)" aria-label="Pause Game">⏸</button>
+          </div>
+        </div>
+
+        <!-- Boss Health Bar -->
+        <div id="boss-hud" class="boss-hud hidden">
+          <div class="boss-name-row">
+            <span id="boss-name">EMPEROR ZAROK</span>
+            <span id="boss-phase">PHASE 1</span>
+          </div>
+          <div class="boss-bar-track"><div id="boss-hp-fill" class="boss-bar-fill"></div></div>
+        </div>
+
+        <!-- Active Buff Chips -->
+        <div id="buff-strip" class="buff-strip"></div>
+
+        <!-- Bottom Weapon Bar & Mobile Controls -->
+        <div class="hud-bottom">
+          <div class="weapon-bar">
+            <button class="weapon-slot active" data-weapon="laser" type="button">
+              <span class="w-key">1</span>
+              <span class="w-name">LASER</span>
+            </button>
+            <button class="weapon-slot" data-weapon="plasma" type="button">
+              <span class="w-key">2</span>
+              <span class="w-name">PLASMA</span>
+            </button>
+            <button class="weapon-slot" data-weapon="missile" type="button">
+              <span class="w-key">3</span>
+              <span class="w-name">MISSILE</span>
+              <span id="hud-missiles" class="w-count">12</span>
+            </button>
+            <button id="btn-hud-special" class="weapon-slot special-slot" type="button">
+              <span class="w-key">X</span>
+              <span class="w-name">NOVA EMP</span>
+              <span id="hud-special" class="w-count">2</span>
+            </button>
+          </div>
+
+          <div class="touch-actions" id="touch-actions">
+            <button id="btn-touch-fire" class="touch-btn fire-btn" type="button">FIRE</button>
+            <button id="btn-touch-special" class="touch-btn special-btn" type="button">EMP</button>
+          </div>
+        </div>
+
+        <!-- Stationary station HP bar for defend missions -->
+        <div id="station-hud" class="station-hud hidden">
+          <span class="station-label">STATION</span>
+          <div class="station-track"><div id="station-hp-fill" class="station-fill"></div></div>
+        </div>
+      </div>
+
+      <!-- Opening / Ending Cutscene Overlay -->
+      <div id="cutscene-overlay" class="overlay cutscene-overlay hidden">
+        <div class="cutscene-bars" aria-hidden="true">
+          <div class="letterbox top"></div>
+          <div class="letterbox bottom"></div>
+        </div>
+        <button id="btn-cutscene-skip" class="btn btn-ghost skip-btn" type="button">SKIP ⏭</button>
+        <div class="cutscene-dialog">
+          <div id="cutscene-speaker" class="speaker-tag">NARRATOR</div>
+          <p id="cutscene-text" class="cutscene-text"></p>
+          <div class="cutscene-footer">
+            <div id="cutscene-dots" class="cutscene-dots"></div>
+            <button id="btn-cutscene-next" class="btn btn-sm btn-primary" type="button">CONTINUE</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Menu -->
+      <div id="menu-main" class="overlay menu-overlay">
+        <div class="menu-card main-card">
+          <div class="eyebrow">STARFORCE COMMAND • 2847</div>
+          <h1 class="game-title">STARFALL</h1>
+          <div class="game-subtitle">LAST HOPE</div>
+          <p class="menu-tagline">Defend Earth across 10 orbital sectors and shatter Emperor Zarok's Void Empire.</p>
+
+          <div class="menu-actions-grid">
+            <button id="btn-start-game" class="btn btn-primary btn-lg" type="button">START MISSION</button>
+            <button id="btn-continue-game" class="btn btn-accent hidden" type="button">CONTINUE (LVL <span id="continue-level-num">1</span>)</button>
+            <div class="btn-row">
+              <button id="btn-open-levels" class="btn btn-secondary" type="button">SECTORS</button>
+              <button id="btn-open-upgrades" class="btn btn-secondary" type="button">UPGRADES</button>
+              <button id="btn-open-settings" class="btn btn-secondary" type="button">SETTINGS</button>
+            </div>
+          </div>
+
+          <div class="menu-footer-row">
+            <div class="controls-hint">
+              <span><b>WASD / Arrows</b> Move</span>
+              <span><b>Space</b> Fire</span>
+              <span><b>1-3</b> Weapons</span>
+              <span><b>X</b> Nova EMP</span>
+              <span><b>ESC</b> Pause</span>
+            </div>
+            <button id="btn-menu-mute" class="icon-btn" type="button" title="Toggle Audio" aria-label="Toggle Audio">🔊</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Level Selection -->
+      <div id="menu-levels" class="overlay menu-overlay hidden">
+        <div class="menu-card wide-card">
+          <div class="panel-header">
+            <div>
+              <div class="eyebrow">GALACTIC CAMPAIGN</div>
+              <h2>SELECT SECTOR</h2>
+            </div>
+            <button class="btn btn-ghost" data-close="menu-levels" type="button">BACK</button>
+          </div>
+          <div id="levels-grid" class="levels-grid"></div>
+        </div>
+      </div>
+
+      <!-- Upgrades Hangar -->
+      <div id="menu-upgrades" class="overlay menu-overlay hidden">
+        <div class="menu-card wide-card">
+          <div class="panel-header">
+            <div>
+              <div class="eyebrow">STARFORCE HANGAR</div>
+              <h2>SHIP UPGRADES</h2>
+            </div>
+            <div class="header-right">
+              <div class="hud-pill"><span class="pill-label">COINS</span><span id="upgrade-coins" class="pill-val gold">0</span></div>
+              <button id="btn-upgrade-back" class="btn btn-ghost" type="button">BACK</button>
+            </div>
+          </div>
+          <div id="upgrades-grid" class="upgrades-grid"></div>
+          <div class="upgrade-footer">
+            <button id="btn-reward-coins" class="btn btn-accent hidden" type="button">WATCH AD: +120 COINS</button>
+            <button id="btn-upgrade-deploy" class="btn btn-primary" type="button">LAUNCH MISSION</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Settings -->
+      <div id="menu-settings" class="overlay menu-overlay hidden">
+        <div class="menu-card compact-card">
+          <div class="panel-header">
+            <div>
+              <div class="eyebrow">SYSTEM CONFIG</div>
+              <h2>SETTINGS</h2>
+            </div>
+            <button id="btn-settings-back" class="btn btn-ghost" type="button">BACK</button>
+          </div>
+          <div class="settings-list">
+            <label class="setting-row">
+              <span>Background Music</span>
+              <input id="toggle-music" type="checkbox" checked />
+            </label>
+            <label class="setting-row">
+              <span>Sound Effects</span>
+              <input id="toggle-sfx" type="checkbox" checked />
+            </label>
+            <label class="setting-row range-row">
+              <span>Master Volume <strong id="volume-val">70%</strong></span>
+              <input id="slider-volume" type="range" min="0" max="100" value="70" />
+            </label>
+            <label class="setting-row">
+              <span>Touch Controls Overlay</span>
+              <input id="toggle-touch" type="checkbox" />
+            </label>
+          </div>
+          <div class="settings-danger">
+            <button id="btn-reset-save" class="btn btn-danger btn-sm" type="button">RESET PROGRESS</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pause Menu -->
+      <div id="menu-pause" class="overlay menu-overlay hidden">
+        <div class="menu-card compact-card">
+          <div class="eyebrow">MISSION SUSPENDED</div>
+          <h2>PAUSED</h2>
+          <div class="stack-actions">
+            <button id="btn-pause-resume" class="btn btn-primary btn-lg" type="button">RESUME</button>
+            <button id="btn-pause-restart" class="btn btn-secondary" type="button">RESTART SECTOR</button>
+            <button id="btn-pause-settings" class="btn btn-secondary" type="button">SETTINGS</button>
+            <button id="btn-pause-menu" class="btn btn-ghost" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Level Complete -->
+      <div id="menu-level-complete" class="overlay menu-overlay hidden">
+        <div class="menu-card compact-card">
+          <div class="eyebrow success-text">SECTOR CLEARED</div>
+          <h2 id="lc-title">MISSION COMPLETE</h2>
+          <p id="lc-story" class="story-blurb"></p>
+          <div class="stats-summary">
+            <div class="sum-box"><span>SCORE</span><strong id="lc-score">0</strong></div>
+            <div class="sum-box"><span>REWARD</span><strong id="lc-reward" class="gold">+0</strong></div>
+            <div class="sum-box"><span>TOTAL COINS</span><strong id="lc-coins" class="gold">0</strong></div>
+          </div>
+          <div class="stack-actions">
+            <button id="btn-lc-next" class="btn btn-primary btn-lg" type="button">NEXT SECTOR</button>
+            <div class="btn-row">
+              <button id="btn-lc-upgrades" class="btn btn-secondary" type="button">UPGRADES</button>
+              <button id="btn-lc-menu" class="btn btn-ghost" type="button">MENU</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game Over -->
+      <div id="menu-gameover" class="overlay menu-overlay hidden">
+        <div class="menu-card compact-card">
+          <div class="eyebrow danger-text">SIGNAL LOST</div>
+          <h2>SHIP DESTROYED</h2>
+          <p id="go-reason" class="story-blurb">Captain Alex's fighter went down over the sector.</p>
+          <div class="stats-summary">
+            <div class="sum-box"><span>SECTOR</span><strong id="go-level">1</strong></div>
+            <div class="sum-box"><span>SCORE</span><strong id="go-score">0</strong></div>
+            <div class="sum-box"><span>COINS</span><strong id="go-coins" class="gold">0</strong></div>
+          </div>
+          <div class="stack-actions">
+            <button id="btn-go-revive" class="btn btn-accent hidden" type="button">WATCH AD: REVIVE</button>
+            <button id="btn-go-retry" class="btn btn-primary btn-lg" type="button">RETRY SECTOR</button>
+            <div class="btn-row">
+              <button id="btn-go-upgrades" class="btn btn-secondary" type="button">UPGRADES</button>
+              <button id="btn-go-menu" class="btn btn-ghost" type="button">MENU</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Final Victory -->
+      <div id="menu-victory" class="overlay menu-overlay hidden">
+        <div class="menu-card compact-card victory-card">
+          <div class="eyebrow success-text">CAMPAIGN COMPLETE</div>
+          <h2 class="game-title sm">STARFALL: LAST HOPE</h2>
+          <div class="victory-banner">HUMANITY IS SAVED</div>
+          <p class="story-blurb">Emperor Zarok's command dreadnought is destroyed. Earth's Nova Shield shines once more across the orbital sky.</p>
+          <div class="stats-summary">
+            <div class="sum-box"><span>FINAL SCORE</span><strong id="vic-score">0</strong></div>
+            <div class="sum-box"><span>COINS</span><strong id="vic-coins" class="gold">0</strong></div>
+          </div>
+          <div class="stack-actions">
+            <button id="btn-vic-replay" class="btn btn-primary btn-lg" type="button">PLAY AGAIN</button>
+            <button id="btn-vic-menu" class="btn btn-secondary" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Toast Notifications -->
+      <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <!-- Game Modules (classic script order for universal static & file:// compatibility) -->
+  <script src="js/crazygames-sdk.js"></script>
+  <script src="js/save-system.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/particles.js"></script>
+  <script src="js/projectile.js"></script>
+  <script src="js/weapons.js"></script>
+  <script src="js/upgrades.js"></script>
+  <script src="js/collision.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/enemy.js"></script>
+  <script src="js/boss.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
